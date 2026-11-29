@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多冷媒饱和PT转换器 R290 R32 R134a R410A R454C</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+body{max-width:760px;margin:30px auto;padding:0 20px;background:#f5f7fa}
+.card{background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 10px #00000015}
+h2{margin-top:0;color:#222;font-size:20px}
+.row{margin:14px 0;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+label{width:110px;font-weight:500}
+input,select{padding:8px 10px;width:170px;border:1px solid #ccc;border-radius:6px;font-size:15px}
+button{padding:9px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:15px;margin:4px 0}
+button:hover{background:#1d4ed8}
+.info{margin-top:16px;padding:12px;background:#ecfdf5;border-radius:8px;color:#065f46;font-size:13px;line-height:1.6}
+.warn{color:#b91c1c}
+.divider{height:1px;background:#ddd;margin:18px 0}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>多冷媒饱和 PT 双向转换器</h2>
+<div class="row">
+<label>冷媒型号：</label>
+<select id="refSel" onchange="onRefChange()">
+<option value="R290">R290 丙烷</option>
+<option value="R32">R32</option>
+<option value="R134a">R134a</option>
+<option value="R410A">R410A（泡点）</option>
+<option value="R454C">R454C（泡点）</option>
+</select>
+</div>
+<div class="row">
+<label>压力基准：</label>
+<select id="pressBase">
+<option value="abs">绝压</option>
+<option value="gauge">表压</option>
+</select>
+<span style="font-size:13px;color:#666">大气压：1.01325 barA</span>
+</div>
+<div class="divider"></div>
+<div class="row">
+<label>饱和温度：</label>
+<input id="tempVal" type="number" placeholder="输入温度">
+<select id="tempUnit">
+<option value="C">℃</option>
+<option value="F">℉</option>
+</select>
+<button onclick="calcFromTemp()">温度 → 压力</button>
+</div>
+<div class="row">
+<label>饱和压力：</label>
+<input id="pressVal" type="number" placeholder="输入压力">
+<select id="pressUnit">
+<option value="bar">bar</option>
+<option value="MPa">MPa</option>
+<option value="kPa">kPa</option>
+<option value="psi">psi</option>
+</select>
+<button onclick="calcFromPress()">压力 → 温度</button>
+</div>
+<div class="info">
+<div id="refInfo"></div>
+<p class="warn">⚠️ 范围下限固定 -40℃；靠近临界点精度下降；R410A/R454C为混合冷媒，计算为泡点温度，存在滑移</p>
+</div>
+</div>
+
+<script>
+// 冷媒参数库
+const refData = {
+    R290:{
+        name:"R290 丙烷",
+        Tc:369.89, pc:4.2512, // K, MPa
+        // Wagner系数
+        N1:-6.7722,N2:1.6938,N3:-1.3341,N4:-3.1876,N5:0.94937,
+        useWagner:true
+    },
+    R32:{
+        name:"R32",
+        Tc:351.26, pc:5.782,
+        a1:15.7411, a2:-3347.5, a3:274.7,
+        useWagner:false
+    },
+    R134a:{
+        name:"R134a",
+        Tc:374.21, pc:4.059,
+        a1:15.4702, a2:-3305.2, a3:271.8,
+        useWagner:false
+    },
+    R410A:{
+        name:"R410A",
+        Tc:344.48, pc:4.902,
+        a1:15.9646, a2:-3510.4, a3:277.4,
+        useWagner:false
+    },
+    R454C:{
+        name:"R454C",
+        Tc:356.2, pc:4.635,
+        a1:15.682, a2:-3392.1, a3:273.9,
+        useWagner:false
+    }
+};
+const PATMBAR = 1.01325; // 大气压 barA
+let currentRef = refData.R290;
+
+function onRefChange(){
+    const key = document.getElementById('refSel').value;
+    currentRef = refData[key];
+    const TcC = currentRef.Tc - 273.15;
+    document.getElementById('refInfo').innerHTML =
+    `当前：${currentRef.name}｜临界温度：${TcC.toFixed(2)} ℃｜临界压力：${currentRef.pc.toFixed(4)} MPa<br>
+    计算区间：-40 ℃ ~ ${TcC.toFixed(2)} ℃`;
+}
+
+// ---------- R290 Wagner ----------
+function wagnerPsat(Tk){
+    if(Tk <= 0 || Tk >= currentRef.Tc) return NaN;
+    const theta = 1 - Tk / currentRef.Tc;
+    const lnPr = (currentRef.Tc / Tk) * (
+        currentRef.N1 * theta
+        + currentRef.N2 * Math.pow(theta, 1.5)
+        + currentRef.N3 * Math.pow(theta, 2.2)
+        + currentRef.N4 * Math.pow(theta, 4.8)
+        + currentRef.N5 * Math.pow(theta, 6.2)
+    );
+    return currentRef.pc * Math.exp(lnPr); // MPa
+}
+function wagnerTk(PsatMPa){
+    if(PsatMPa <=0 || PsatMPa >= currentRef.pc) return NaN;
+    let Tk = 280;
+    const eps = 1e-6;
+    const maxIter = 80;
+    for(let i=0;i<maxIter;i++){
+        const pCalc = wagnerPsat(Tk);
+        const dp = pCalc - PsatMPa;
+        if(Math.abs(dp) < eps) break;
+        const dT = 0.001;
+        const p2 = wagnerPsat(Tk + dT);
+        const dPdT = (p2 - pCalc)/dT;
+        if(Math.abs(dPdT) < 1e-12) break;
+        Tk = Tk - dp / dPdT;
+        if(Tk < 233.15 || Tk >= currentRef.Tc) return NaN;
+    }
+    return Tk;
+}
+
+// ---------- Cleland 模型（其他冷媒）P:barA，T:℃ ----------
+function clelandPsat(Tc){
+    const a1 = currentRef.a1;
+    const a2 = currentRef.a2;
+    const a3 = currentRef.a3;
+    return Math.exp(a1 + a2/(Tc + a3)); // barA
+}
+function clelandT(PsatBarA){
+    const a1 = currentRef.a1;
+    const a2 = currentRef.a2;
+    const a3 = currentRef.a3;
+    return a2/(Math.log(PsatBarA)-a1) - a3;
+}
+
+// ---------- 单位转换 温度 ----------
+function C2K(c){ return c + 273.15; }
+function K2C(k){ return k - 273.15; }
+function F2C(f){ return (f -32) * 5/9; }
+function C2F(c){ return c *9/5 +32; }
+
+// 压力单位互转：全部中转到 barA
+function unitToBarA(val, unit){
+    let barA;
+    switch(unit){
+        case 'bar': barA = val; break;
+        case 'MPa': barA = val * 10; break;
+        case 'kPa': barA = val / 100; break;
+        case 'psi': barA = val * 0.0689475729; break;
+        default: return NaN;
+    }
+    const base = document.getElementById('pressBase').value;
+    if(base === 'gauge') barA = barA + PATMBAR;
+    return barA;
+}
+function barAToUnit(barA, unit){
+    const base = document.getElementById('pressBase').value;
+    let out = barA;
+    if(base === 'gauge') out = barA - PATMBAR;
+    switch(unit){
+        case 'bar': return out;
+        case 'MPa': return out /10;
+        case 'kPa': return out *100;
+        case 'psi': return out /0.0689475729;
+        default: return NaN;
+    }
+}
+
+// ---------- 计算入口 ----------
+function calcFromTemp(){
+    const v = parseFloat(document.getElementById('tempVal').value);
+    if(isNaN(v)){ alert("请输入温度数值"); return; }
+    const tu = document.getElementById('tempUnit').value;
+    let Tc;
+    if(tu === 'C') Tc = v;
+    else Tc = F2C(v);
+
+    const TcMin = -40;
+    const TcMax = currentRef.Tc - 273.15;
+    if(Tc < TcMin || Tc >= TcMax){
+        alert(`超出范围！有效区间：${TcMin} ~ ${TcMax.toFixed(2)} ℃`);
+        return;
+    }
+
+    let barA;
+    if(currentRef.useWagner){
+        const Tk = C2K(Tc);
+        const mp = wagnerPsat(Tk);
+        barA = mp * 10;
+    }else{
+        barA = clelandPsat(Tc);
+    }
+    const pu = document.getElementById('pressUnit').value;
+    const res = barAToUnit(barA, pu);
+    document.getElementById('pressVal').value = res.toFixed(4);
+}
+
+function calcFromPress(){
+    const v = parseFloat(document.getElementById('pressVal').value);
+    if(isNaN(v)){ alert("请输入压力数值"); return; }
+    const pu = document.getElementById('pressUnit').value;
+    const barA = unitToBarA(v, pu);
+    if(isNaN(barA) || barA <=0) { alert("压力无效"); return; }
+
+    let Tc;
+    if(currentRef.useWagner){
+        const mp = barA /10;
+        const Tk = wagnerTk(mp);
+        if(isNaN(Tk)){ alert("超出计算范围"); return; }
+        Tc = K2C(Tk);
+    }else{
+        Tc = clelandT(barA);
+    }
+
+    const TcMin = -40;
+    const TcMax = currentRef.Tc - 273.15;
+    if(Tc < TcMin || Tc >= TcMax){
+        alert(`计算结果超出范围：${TcMin} ~ ${TcMax.toFixed(2)} ℃`);
+        return;
+    }
+    const tu = document.getElementById('tempUnit').value;
+    let res;
+    if(tu === 'C') res = Tc;
+    else res = C2F(Tc);
+    document.getElementById('tempVal').value = res.toFixed(3);
+}
+
+onRefChange();
+</script>
+</body>
+</html>

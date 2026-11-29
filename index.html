@@ -72,7 +72,7 @@ button:hover{background:#1d4ed8}
 </div>
 <div class="info">
 <div id="refInfo"></div>
-<p class="warn">⚠️ 范围下限固定 -40℃；靠近临界点精度下降；R410A/R454C为混合冷媒，计算为泡点温度，存在滑移</p>
+<p class="warn">⚠️ 范围下限固定 -40℃；压力上限为冷媒临界压力；靠近临界点精度下降；R410A/R454C为混合冷媒，计算为泡点温度，存在滑移</p>
 </div>
 </div>
 
@@ -120,7 +120,7 @@ function onRefChange(){
     const TcC = currentRef.Tc - 273.15;
     document.getElementById('refInfo').innerHTML =
     `当前：${currentRef.name}｜临界温度：${TcC.toFixed(2)} ℃｜临界压力：${currentRef.pc.toFixed(4)} MPa<br>
-    计算区间：-40 ℃ ~ ${TcC.toFixed(2)} ℃`;
+    计算区间：-40 ℃ ~ ${TcC.toFixed(2)} ℃；压力上限：${currentRef.pc.toFixed(4)} MPa(绝压)`;
 }
 
 // ---------- R290 Wagner ----------
@@ -139,8 +139,10 @@ function wagnerPsat(Tk){
 function wagnerTk(PsatMPa){
     if(PsatMPa <=0 || PsatMPa >= currentRef.pc) return NaN;
     let Tk = 280;
+    const TkMin = 233.15; // -40℃
+    const TkMax = currentRef.Tc - 0.01;
     const eps = 1e-6;
-    const maxIter = 80;
+    const maxIter = 100;
     for(let i=0;i<maxIter;i++){
         const pCalc = wagnerPsat(Tk);
         const dp = pCalc - PsatMPa;
@@ -150,7 +152,9 @@ function wagnerTk(PsatMPa){
         const dPdT = (p2 - pCalc)/dT;
         if(Math.abs(dPdT) < 1e-12) break;
         Tk = Tk - dp / dPdT;
-        if(Tk < 233.15 || Tk >= currentRef.Tc) return NaN;
+        // 强制钳位，防止迭代飞到临界点外
+        if(Tk < TkMin) Tk = TkMin;
+        if(Tk > TkMax) Tk = TkMax;
     }
     return Tk;
 }
@@ -238,6 +242,13 @@ function calcFromPress(){
     const barA = unitToBarA(v, pu);
     if(isNaN(barA) || barA <=0) { alert("压力无效"); return; }
 
+    // 输入绝压不能超过临界压力
+    const pcBarA = currentRef.pc * 10;
+    if(barA >= pcBarA){
+        alert(`压力超过冷媒临界压力！上限：${pcBarA.toFixed(3)} barA`);
+        return;
+    }
+
     let Tc;
     if(currentRef.useWagner){
         const mp = barA /10;
@@ -251,7 +262,7 @@ function calcFromPress(){
     const TcMin = -40;
     const TcMax = currentRef.Tc - 273.15;
     if(Tc < TcMin || Tc >= TcMax){
-        alert(`计算结果超出范围：${TcMin} ~ ${TcMax.toFixed(2)} ℃`);
+        alert(`计算结果超出温度范围：${TcMin} ~ ${TcMax.toFixed(2)} ℃`);
         return;
     }
     const tu = document.getElementById('tempUnit').value;

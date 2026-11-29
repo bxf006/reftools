@@ -2,25 +2,27 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>多冷媒饱和PT转换器 R290 R32 R134a R410A R454C</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>制冷剂查询工具</title>
 <style>
-*{box-sizing:border-box;font-family:system-ui,sans-serif}
-body{max-width:760px;margin:30px auto;padding:0 20px;background:#f5f7fa}
-.card{background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 10px #00000015}
-h2{margin-top:0;color:#222;font-size:20px}
-.row{margin:14px 0;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-label{width:110px;font-weight:500}
-input,select{padding:8px 10px;width:170px;border:1px solid #ccc;border-radius:6px;font-size:15px}
-button{padding:9px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:15px;margin:4px 0}
+*{box-sizing:border-box;font-family:system-ui,sans-serif;margin:0;padding:0}
+body{background:#f5f7fa;padding:16px}
+.card{background:#fff;padding:18px;border-radius:12px;box-shadow:0 2px 10px #00000015;max-width:100%}
+h2{margin:0 0 16px 0;color:#222;font-size:20px;text-align:center}
+.row{margin:12px 0;display:flex;flex-direction:column;gap:6px}
+label{font-weight:500;font-size:15px;color:#333}
+input,select{padding:10px 10px;width:100%;border:1px solid #ccc;border-radius:6px;font-size:16px;background:#fff}
+.btn-row{display:flex;gap:8px;margin-top:6px}
+button{flex:1;padding:10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:15px}
 button:hover{background:#1d4ed8}
 .info{margin-top:16px;padding:12px;background:#ecfdf5;border-radius:8px;color:#065f46;font-size:13px;line-height:1.6}
-.warn{color:#b91c1c}
-.divider{height:1px;background:#ddd;margin:18px 0}
+.warn{color:#b91c1c;margin-top:6px}
+.divider{height:1px;background:#ddd;margin:16px 0}
 </style>
 </head>
 <body>
 <div class="card">
-<h2>多冷媒饱和 PT 双向转换器</h2>
+<h2>制冷剂查询工具</h2>
 <div class="row">
 <label>冷媒型号：</label>
 <select id="refSel" onchange="onRefChange()">
@@ -42,23 +44,31 @@ button:hover{background:#1d4ed8}
 <div class="divider"></div>
 <div class="row">
 <label>饱和温度：</label>
+<div style="display:flex;gap:8px">
 <input id="tempVal" type="number" placeholder="输入温度">
-<select id="tempUnit">
+<select id="tempUnit" style="width:110px">
 <option value="C">℃</option>
 <option value="F">℉</option>
 </select>
+</div>
+<div class="btn-row">
 <button onclick="calcFromTemp()">温度 → 压力</button>
+</div>
 </div>
 <div class="row">
 <label>饱和压力：</label>
+<div style="display:flex;gap:8px">
 <input id="pressVal" type="number" placeholder="输入压力">
-<select id="pressUnit">
+<select id="pressUnit" style="width:110px">
 <option value="bar">bar</option>
 <option value="MPa">MPa</option>
 <option value="kPa">kPa</option>
 <option value="psi">psi</option>
 </select>
+</div>
+<div class="btn-row">
 <button onclick="calcFromPress()">压力 → 温度</button>
+</div>
 </div>
 <div class="info">
 <div id="refInfo"></div>

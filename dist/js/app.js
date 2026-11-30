@@ -14,7 +14,7 @@
   try { storage = localStorage; } catch { storage = null; }
   const loaded = PT.loadSettings(storage, storageKey, data);
   let settings = loaded.settings;
-  const state = { fluid: settings.fluid, mode: 'temperature', unit: 'MPa', basis: 'gauge', result: [], valid: true };
+  const state = { fluid: settings.fluid, mode: 'temperature', unit: 'MPa', basis: 'absolute', result: [], valid: true };
   const phaseNames = { saturation: '饱和', bubble: '泡点 / 液体', dew: '露点 / 蒸气' };
   const phaseShort = { saturation: '饱和', bubble: '泡点', dew: '露点' };
   const colors = { saturation: '#165dce', bubble: '#165dce', dew: '#078983' };

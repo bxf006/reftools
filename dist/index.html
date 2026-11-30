@@ -29,7 +29,7 @@
           <label id="value-label" class="field-label" for="query-value">饱和温度</label>
           <div class="large-input"><input id="query-value" type="number" step="any" value="20" inputmode="decimal" aria-describedby="input-hint query-error" required><span id="input-unit">℃</span></div>
           <p id="input-hint" class="hint"></p>
-          <div class="options-row"><div><label for="pressure-unit">压力单位</label><select id="pressure-unit"><option value="MPa">MPa</option><option value="bar">bar</option><option value="kPa">kPa</option><option value="psi">psi</option></select></div><div><label for="pressure-basis">压力基准</label><select id="pressure-basis"><option value="gauge">表压 / gauge</option><option value="absolute">绝压 / absolute</option></select></div></div>
+          <div class="options-row"><div><label for="pressure-unit">压力单位</label><select id="pressure-unit"><option value="MPa">MPa</option><option value="bar">bar</option><option value="kPa">kPa</option><option value="psi">psi</option></select></div><div><label for="pressure-basis">压力基准</label><select id="pressure-basis"><option value="gauge">表压 / gauge</option><option value="absolute" selected>绝压 / absolute</option></select></div></div>
           <div class="quick-row"><span>快捷输入</span><button type="button" data-temperature="-40">−40℃</button><button type="button" data-temperature="0">0℃</button><button type="button" data-temperature="20">20℃</button><button type="button" data-temperature="critical">临界点</button></div>
           <button class="primary-button query-button" type="submit">查询物性 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg></button>
           <p id="query-error" class="error" role="alert" hidden></p>

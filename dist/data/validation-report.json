@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "coolpropVersion": "8.1.0",
+  "dataSHA256": "361e2bdd4b54d4bf6d5543025237a0c3bda93fa081dc902749efcc3dedc40d1a",
+  "method": "Inter-node EOS checks plus density-parametrized VLE checks; all-intersection polyline inversion.",
+  "limits": {
+    "pressureRelativeMax": 0.001,
+    "temperatureAbsoluteMaxC": 0.02
+  },
+  "exclusions": [
+    "R454C native critical inner core (bulk phase density 4900–5250 mol/m³): no independent interpolation error bound; trend reference only."
+  ],
+  "fluids": [
+    {
+      "id": "R290",
+      "nodes": 1381,
+      "independentChecks": 1482,
+      "maximumPressureRelativeError": 1.812644976595379e-06,
+      "maximumTemperatureErrorC": 4.1964259786198e-05,
+      "coverageChecks": 501
+    },
+    {
+      "id": "R32",
+      "nodes": 1195,
+      "independentChecks": 1296,
+      "maximumPressureRelativeError": 2.019597572133326e-06,
+      "maximumTemperatureErrorC": 5.687089564787584e-05,
+      "coverageChecks": 501
+    },
+    {
+      "id": "R410A",
+      "nodes": 2254,
+      "independentChecks": 2456,
+      "maximumPressureRelativeError": 2.0093150029786402e-06,
+      "maximumTemperatureErrorC": 4.4352525712554325e-05,
+      "coverageChecks": 1002
+    },
+    {
+      "id": "R134a",
+      "nodes": 1424,
+      "independentChecks": 1525,
+      "maximumPressureRelativeError": 2.770326949574442e-06,
+      "maximumTemperatureErrorC": 5.2801556314818754e-05,
+      "coverageChecks": 501
+    },
+    {
+      "id": "R454C",
+      "nodes": 3563,
+      "independentChecks": 2716,
+      "maximumPressureRelativeError": 2.2924363615018814e-06,
+      "maximumTemperatureErrorC": 0.00015897451483226632,
+      "coverageChecks": 1002,
+      "criticalCoreIndependentlyBounded": false
+    }
+  ],
+  "independentChecks": 9475,
+  "status": "passed_with_documented_critical_core_exclusion"
+}

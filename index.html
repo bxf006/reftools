@@ -1,278 +1,52 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>制冷剂查询工具</title>
-<style>
-*{box-sizing:border-box;font-family:system-ui,sans-serif;margin:0;padding:0}
-body{background:#f5f7fa;padding:16px}
-.card{background:#fff;padding:18px;border-radius:12px;box-shadow:0 2px 10px #00000015;max-width:100%}
-h2{margin:0 0 16px 0;color:#222;font-size:20px;text-align:center}
-.row{margin:12px 0;display:flex;flex-direction:column;gap:6px}
-label{font-weight:500;font-size:15px;color:#333}
-input,select{padding:10px 10px;width:100%;border:1px solid #ccc;border-radius:6px;font-size:16px;background:#fff}
-.btn-row{display:flex;gap:8px;margin-top:6px}
-button{flex:1;padding:10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:15px}
-button:hover{background:#1d4ed8}
-.info{margin-top:16px;padding:12px;background:#ecfdf5;border-radius:8px;color:#065f46;font-size:13px;line-height:1.6}
-.warn{color:#b91c1c;margin-top:6px}
-.divider{height:1px;background:#ddd;margin:16px 0}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#165dce">
+  <meta name="description" content="R290、R32、R410A、R134a、R454C 制冷剂饱和温度与压力双向互查，支持泡点、露点、表压与绝压及离线使用。">
+  <title>冷媒物性 · 饱和温压互查</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/style.css">
+  <script defer src="./data/refrigerants.js"></script>
+  <script defer src="./js/core.js"></script>
+  <script defer src="./js/app.js"></script>
 </head>
 <body>
-<div class="card">
-<h2>制冷剂查询工具</h2>
-<div class="row">
-<label>冷媒型号：</label>
-<select id="refSel" onchange="onRefChange()">
-<option value="R290">R290 丙烷</option>
-<option value="R32">R32</option>
-<option value="R134a">R134a</option>
-<option value="R410A">R410A（泡点）</option>
-<option value="R454C">R454C（泡点）</option>
-</select>
-</div>
-<div class="row">
-<label>压力基准：</label>
-<select id="pressBase">
-<option value="abs">绝压</option>
-<option value="gauge">表压</option>
-</select>
-<span style="font-size:13px;color:#666">大气压：1.01325 barA</span>
-</div>
-<div class="divider"></div>
-<div class="row">
-<label>饱和温度：</label>
-<div style="display:flex;gap:8px">
-<input id="tempVal" type="number" placeholder="输入温度">
-<select id="tempUnit" style="width:110px">
-<option value="C">℃</option>
-<option value="F">℉</option>
-</select>
-</div>
-<div class="btn-row">
-<button onclick="calcFromTemp()">温度 → 压力</button>
-</div>
-</div>
-<div class="row">
-<label>饱和压力：</label>
-<div style="display:flex;gap:8px">
-<input id="pressVal" type="number" placeholder="输入压力">
-<select id="pressUnit" style="width:110px">
-<option value="bar">bar</option>
-<option value="MPa">MPa</option>
-<option value="kPa">kPa</option>
-<option value="psi">psi</option>
-</select>
-</div>
-<div class="btn-row">
-<button onclick="calcFromPress()">压力 → 温度</button>
-</div>
-</div>
-<div class="info">
-<div id="refInfo"></div>
-<p class="warn">⚠️ 范围下限固定 -40℃；压力上限为冷媒临界压力；靠近临界点精度下降；R410A/R454C为混合冷媒，计算为泡点温度，存在滑移</p>
-</div>
-</div>
-
-<script>
-// 冷媒参数库
-const refData = {
-    R290:{
-        name:"R290 丙烷",
-        Tc:369.89, pc:4.2512, // K, MPa
-        // Wagner系数
-        N1:-6.7722,N2:1.6938,N3:-1.3341,N4:-3.1876,N5:0.94937,
-        useWagner:true
-    },
-    R32:{
-        name:"R32",
-        Tc:351.26, pc:5.782,
-        a1:15.7411, a2:-3347.5, a3:274.7,
-        useWagner:false
-    },
-    R134a:{
-        name:"R134a",
-        Tc:374.21, pc:4.059,
-        a1:15.4702, a2:-3305.2, a3:271.8,
-        useWagner:false
-    },
-    R410A:{
-        name:"R410A",
-        Tc:344.48, pc:4.902,
-        a1:15.9646, a2:-3510.4, a3:277.4,
-        useWagner:false
-    },
-    R454C:{
-        name:"R454C",
-        Tc:356.2, pc:4.635,
-        a1:15.682, a2:-3392.1, a3:273.9,
-        useWagner:false
-    }
-};
-const PATMBAR = 1.01325; // 大气压 barA
-let currentRef = refData.R290;
-
-function onRefChange(){
-    const key = document.getElementById('refSel').value;
-    currentRef = refData[key];
-    const TcC = currentRef.Tc - 273.15;
-    document.getElementById('refInfo').innerHTML =
-    `当前：${currentRef.name}｜临界温度：${TcC.toFixed(2)} ℃｜临界压力：${currentRef.pc.toFixed(4)} MPa<br>
-    计算区间：-40 ℃ ~ ${TcC.toFixed(2)} ℃；压力上限：${currentRef.pc.toFixed(4)} MPa(绝压)`;
-}
-
-// ---------- R290 Wagner ----------
-function wagnerPsat(Tk){
-    if(Tk <= 0 || Tk >= currentRef.Tc) return NaN;
-    const theta = 1 - Tk / currentRef.Tc;
-    const lnPr = (currentRef.Tc / Tk) * (
-        currentRef.N1 * theta
-        + currentRef.N2 * Math.pow(theta, 1.5)
-        + currentRef.N3 * Math.pow(theta, 2.2)
-        + currentRef.N4 * Math.pow(theta, 4.8)
-        + currentRef.N5 * Math.pow(theta, 6.2)
-    );
-    return currentRef.pc * Math.exp(lnPr); // MPa
-}
-function wagnerTk(PsatMPa){
-    if(PsatMPa <=0 || PsatMPa >= currentRef.pc) return NaN;
-    let Tk = 280;
-    const TkMin = 233.15; // -40℃
-    const TkMax = currentRef.Tc - 0.01;
-    const eps = 1e-6;
-    const maxIter = 100;
-    for(let i=0;i<maxIter;i++){
-        const pCalc = wagnerPsat(Tk);
-        const dp = pCalc - PsatMPa;
-        if(Math.abs(dp) < eps) break;
-        const dT = 0.001;
-        const p2 = wagnerPsat(Tk + dT);
-        const dPdT = (p2 - pCalc)/dT;
-        if(Math.abs(dPdT) < 1e-12) break;
-        Tk = Tk - dp / dPdT;
-        // 强制钳位，防止迭代飞到临界点外
-        if(Tk < TkMin) Tk = TkMin;
-        if(Tk > TkMax) Tk = TkMax;
-    }
-    return Tk;
-}
-
-// ---------- Cleland 模型（其他冷媒）P:barA，T:℃ ----------
-function clelandPsat(Tc){
-    const a1 = currentRef.a1;
-    const a2 = currentRef.a2;
-    const a3 = currentRef.a3;
-    return Math.exp(a1 + a2/(Tc + a3)); // barA
-}
-function clelandT(PsatBarA){
-    const a1 = currentRef.a1;
-    const a2 = currentRef.a2;
-    const a3 = currentRef.a3;
-    return a2/(Math.log(PsatBarA)-a1) - a3;
-}
-
-// ---------- 单位转换 温度 ----------
-function C2K(c){ return c + 273.15; }
-function K2C(k){ return k - 273.15; }
-function F2C(f){ return (f -32) * 5/9; }
-function C2F(c){ return c *9/5 +32; }
-
-// 压力单位互转：全部中转到 barA
-function unitToBarA(val, unit){
-    let barA;
-    switch(unit){
-        case 'bar': barA = val; break;
-        case 'MPa': barA = val * 10; break;
-        case 'kPa': barA = val / 100; break;
-        case 'psi': barA = val * 0.0689475729; break;
-        default: return NaN;
-    }
-    const base = document.getElementById('pressBase').value;
-    if(base === 'gauge') barA = barA + PATMBAR;
-    return barA;
-}
-function barAToUnit(barA, unit){
-    const base = document.getElementById('pressBase').value;
-    let out = barA;
-    if(base === 'gauge') out = barA - PATMBAR;
-    switch(unit){
-        case 'bar': return out;
-        case 'MPa': return out /10;
-        case 'kPa': return out *100;
-        case 'psi': return out /0.0689475729;
-        default: return NaN;
-    }
-}
-
-// ---------- 计算入口 ----------
-function calcFromTemp(){
-    const v = parseFloat(document.getElementById('tempVal').value);
-    if(isNaN(v)){ alert("请输入温度数值"); return; }
-    const tu = document.getElementById('tempUnit').value;
-    let Tc;
-    if(tu === 'C') Tc = v;
-    else Tc = F2C(v);
-
-    const TcMin = -40;
-    const TcMax = currentRef.Tc - 273.15;
-    if(Tc < TcMin || Tc >= TcMax){
-        alert(`超出范围！有效区间：${TcMin} ~ ${TcMax.toFixed(2)} ℃`);
-        return;
-    }
-
-    let barA;
-    if(currentRef.useWagner){
-        const Tk = C2K(Tc);
-        const mp = wagnerPsat(Tk);
-        barA = mp * 10;
-    }else{
-        barA = clelandPsat(Tc);
-    }
-    const pu = document.getElementById('pressUnit').value;
-    const res = barAToUnit(barA, pu);
-    document.getElementById('pressVal').value = res.toFixed(4);
-}
-
-function calcFromPress(){
-    const v = parseFloat(document.getElementById('pressVal').value);
-    if(isNaN(v)){ alert("请输入压力数值"); return; }
-    const pu = document.getElementById('pressUnit').value;
-    const barA = unitToBarA(v, pu);
-    if(isNaN(barA) || barA <=0) { alert("压力无效"); return; }
-
-    // 输入绝压不能超过临界压力
-    const pcBarA = currentRef.pc * 10;
-    if(barA >= pcBarA){
-        alert(`压力超过冷媒临界压力！上限：${pcBarA.toFixed(3)} barA`);
-        return;
-    }
-
-    let Tc;
-    if(currentRef.useWagner){
-        const mp = barA /10;
-        const Tk = wagnerTk(mp);
-        if(isNaN(Tk)){ alert("超出计算范围"); return; }
-        Tc = K2C(Tk);
-    }else{
-        Tc = clelandT(barA);
-    }
-
-    const TcMin = -40;
-    const TcMax = currentRef.Tc - 273.15;
-    if(Tc < TcMin || Tc >= TcMax){
-        alert(`计算结果超出温度范围：${TcMin} ~ ${TcMax.toFixed(2)} ℃`);
-        return;
-    }
-    const tu = document.getElementById('tempUnit').value;
-    let res;
-    if(tu === 'C') res = Tc;
-    else res = C2F(Tc);
-    document.getElementById('tempVal').value = res.toFixed(3);
-}
-
-onRefChange();
-</script>
+  <a class="skip-link" href="#query-form">跳至查询</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="冷媒物性首页"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="currentColor"/><path d="M10 12h11a4 4 0 0 1 0 8h-6a3 3 0 0 0 0 6h11M10 7v10m-4-5h8" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"/></svg><span>冷媒物性<span class="brand-en">REFRIGERANT LAB</span></span></a>
+    <nav aria-label="工具导航"><button id="about-button" class="text-button">数据说明</button><button id="settings-button" class="settings-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6m6 4v6"/></svg>设置</button></nav>
+  </header>
+  <main class="shell">
+    <section class="intro"><div><p class="eyebrow">THERMODYNAMIC TOOLS</p><h1>饱和温压互查<span class="title-dot">.</span></h1><p class="lead">从一个温度，找到对应压力。也可以反过来。</p></div><div class="intro-note"><span class="mini-label">查询范围</span><strong>−40℃ <span>至</span> 临界点</strong><span>5 种冷媒 · 泡点与露点 · 浏览器内计算</span></div></section>
+    <section class="fluid-section" aria-label="选择制冷剂"><span class="section-label">制冷剂</span><div id="fluid-tabs" class="fluid-tabs" role="group" aria-label="选择制冷剂"></div></section>
+    <div class="workspace">
+      <section class="panel calculator" aria-labelledby="calculator-title">
+        <div class="panel-heading"><h2 id="calculator-title">开始查询</h2><span id="fluid-type" class="badge"></span></div>
+        <div class="mode-tabs" role="group" aria-label="查询方向"><button data-mode="temperature" aria-pressed="true">温度查压力</button><button data-mode="pressure" aria-pressed="false">压力查温度</button></div>
+        <form id="query-form" novalidate>
+          <label id="value-label" class="field-label" for="query-value">饱和温度</label>
+          <div class="large-input"><input id="query-value" type="number" step="any" value="20" inputmode="decimal" aria-describedby="input-hint query-error" required><span id="input-unit">℃</span></div>
+          <p id="input-hint" class="hint"></p>
+          <div class="options-row"><div><label for="pressure-unit">压力单位</label><select id="pressure-unit"><option value="MPa">MPa</option><option value="bar">bar</option><option value="kPa">kPa</option><option value="psi">psi</option></select></div><div><label for="pressure-basis">压力基准</label><select id="pressure-basis"><option value="gauge">表压 / gauge</option><option value="absolute">绝压 / absolute</option></select></div></div>
+          <div class="quick-row"><span>快捷输入</span><button type="button" data-temperature="-40">−40℃</button><button type="button" data-temperature="0">0℃</button><button type="button" data-temperature="20">20℃</button><button type="button" data-temperature="critical">临界点</button></div>
+          <button class="primary-button query-button" type="submit">查询物性 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg></button>
+          <p id="query-error" class="error" role="alert" hidden></p>
+        </form>
+        <div class="result-heading"><span>查询结果</span><button id="copy-result" class="text-button" type="button">复制结果</button></div>
+        <div id="results" class="results" aria-live="polite" aria-atomic="true"></div>
+        <p id="result-note" class="result-note"></p>
+        <p id="critical-warning" class="critical-warning" hidden></p>
+      </section>
+      <section class="panel chart-panel" aria-labelledby="chart-title"><div class="panel-heading"><div><h2 id="chart-title">饱和曲线</h2><p id="chart-subtitle" class="subtle"></p></div><div id="chart-legend" class="chart-legend"></div></div><div class="chart-wrap"><svg id="pt-chart" viewBox="0 0 680 390" role="img" aria-label="饱和温压曲线"></svg><div id="chart-tooltip" class="chart-tooltip" hidden></div></div><div class="chart-caption"><span>横轴：温度 / ℃</span><span id="chart-pressure-caption"></span></div><div class="fluid-facts"><div><span>临界温度</span><strong id="critical-temperature"></strong></div><div><span>临界绝压</span><strong id="critical-pressure"></strong></div><div><span>当地大气压力</span><strong id="atmosphere-display"></strong></div></div><p id="fluid-composition" class="composition"></p></section>
+    </div>
+    <section class="panel reference-panel"><div class="panel-heading"><div><h2>常用温压速查</h2><p class="subtle">随当前冷媒、单位与压力基准更新</p></div><button id="export-csv" class="secondary-button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 13v4h12v-4"/></svg>导出完整数据 CSV</button></div><div class="table-scroll"><table><caption class="sr-only">当前冷媒常用温度对应的饱和压力</caption><thead id="reference-head"></thead><tbody id="reference-body"></tbody></table></div><p class="table-note">泡点用于过冷度计算，露点用于过热度计算。超出查询范围的分支显示为「—」。</p></section>
+    <footer class="footer"><span>CoolProp <span id="model-version">8.1.0</span> · HEOS · 数据可追溯</span><div><a id="offline-link" href="./refrigerant-pt-offline.html" download>下载离线版</a><button id="footer-about" class="text-button">查看数据与精度说明</button></div></footer>
+  </main>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title"><form id="settings-form" novalidate><div class="dialog-heading"><div><p class="eyebrow">PREFERENCES</p><h2 id="settings-title">默认设置</h2></div><button type="button" class="close-button" data-close="settings-dialog" aria-label="关闭设置">×</button></div><p class="dialog-description">每次打开工具，自动载入你的常用条件。</p><div class="setting-field"><label for="default-fluid">默认制冷剂</label><select id="default-fluid"></select></div><div class="setting-field"><label for="default-atmosphere">当地大气压力 <span>kPa · 绝压</span></label><input id="default-atmosphere" type="number" min="0" step="any" inputmode="decimal" required><p class="hint">标准大气压力为 101.325 kPa，影响表压与绝压换算。</p></div><div class="setting-field"><label for="default-temperature">默认饱和温度 <span>℃</span></label><input id="default-temperature" type="number" step="any" inputmode="decimal" required><p id="settings-temperature-hint" class="hint"></p></div><p id="settings-error" class="error" role="alert" hidden></p><p class="storage-note">设置仅保存在当前浏览器，不同设备独立保存。临时查询不会覆盖默认设置。</p><div class="dialog-actions"><button id="reset-settings" type="button" class="text-button">恢复默认</button><button class="primary-button" type="submit">保存并应用</button></div></form></dialog>
+  <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title"><div class="dialog-heading"><div><p class="eyebrow">DATA & METHOD</p><h2 id="about-title">数据与精度说明</h2></div><button type="button" class="close-button" data-close="about-dialog" aria-label="关闭说明">×</button></div><div class="about-content"><p>采用固定版本 <strong>CoolProp 8.1.0 / HEOS</strong> 生成的数据表。查询使用同一条分段线性曲线求交，温度、压力双向查询保留回折区的多个解。</p><p>计算内部统一使用绝对压力 Pa。表压 = 绝压 − 当地大气压力；负表压可以有效，绝对压力必须大于零。</p><p>显示小数位不代表物性精度。模型误差与插值误差不同；详细校验结果随项目提供。</p><div class="model-notice"><strong>R454C 临界附近</strong><p>此版本采用新的 R32 / R1234yf 混合模型，临界温度约 87.64℃，与旧版物性模型及厂家旧版表格不同。临界极近区（87.5℃以上）保留原生相包络节点和临界极限点，该小段未获得独立插值误差界限，仅作趋势参考。回折导致同一输入可能有多个解，工具会分别列出。</p></div><div id="about-fluid-list"></div><p>R410A 采用拟纯工质模型。临界参数与饱和曲线始终使用同一版本模型，不混用来源。</p><div class="source-links"><a href="https://coolprop.org/" target="_blank" rel="noreferrer">CoolProp 文档</a><a href="https://github.com/CoolProp/CoolProp/discussions/3198" target="_blank" rel="noreferrer">R454C 模型更新说明</a><a href="https://github.com/CoolProp/CoolProp/blob/master/LICENSE" target="_blank" rel="noreferrer">物性库 MIT 许可</a></div></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="fatal-error">请启用 JavaScript 后使用温压互查工具。</p></noscript>
 </body>
 </html>

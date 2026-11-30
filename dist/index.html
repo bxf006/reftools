@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#165dce">
+  <meta name="description" content="R290、R32、R410A、R134a、R454C 制冷剂饱和温度与压力双向互查，支持泡点、露点、表压与绝压及离线使用。">
+  <title>冷媒物性 · 饱和温压互查</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/style.css">
+  <script defer src="./data/refrigerants.js"></script>
+  <script defer src="./js/core.js"></script>
+  <script defer src="./js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#query-form">跳至查询</a>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="冷媒物性首页"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="currentColor"/><path d="M10 12h11a4 4 0 0 1 0 8h-6a3 3 0 0 0 0 6h11M10 7v10m-4-5h8" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"/></svg><span>冷媒物性<span class="brand-en">REFRIGERANT LAB</span></span></a>
+    <nav aria-label="工具导航"><button id="about-button" class="text-button">数据说明</button><button id="settings-button" class="settings-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6m6 4v6"/></svg>设置</button></nav>
+  </header>
+  <main class="shell">
+    <section class="intro"><div><p class="eyebrow">THERMODYNAMIC TOOLS</p><h1>饱和温压互查<span class="title-dot">.</span></h1><p class="lead">从一个温度，找到对应压力。也可以反过来。</p></div><div class="intro-note"><span class="mini-label">查询范围</span><strong>−40℃ <span>至</span> 临界点</strong><span>5 种冷媒 · 泡点与露点 · 浏览器内计算</span></div></section>
+    <section class="fluid-section" aria-label="选择制冷剂"><span class="section-label">制冷剂</span><div id="fluid-tabs" class="fluid-tabs" role="group" aria-label="选择制冷剂"></div></section>
+    <div class="workspace">
+      <section class="panel calculator" aria-labelledby="calculator-title">
+        <div class="panel-heading"><h2 id="calculator-title">开始查询</h2><span id="fluid-type" class="badge"></span></div>
+        <div class="mode-tabs" role="group" aria-label="查询方向"><button data-mode="temperature" aria-pressed="true">温度查压力</button><button data-mode="pressure" aria-pressed="false">压力查温度</button></div>
+        <form id="query-form" novalidate>
+          <label id="value-label" class="field-label" for="query-value">饱和温度</label>
+          <div class="large-input"><input id="query-value" type="number" step="any" value="20" inputmode="decimal" aria-describedby="input-hint query-error" required><span id="input-unit">℃</span></div>
+          <p id="input-hint" class="hint"></p>
+          <div class="options-row"><div><label for="pressure-unit">压力单位</label><select id="pressure-unit"><option value="MPa">MPa</option><option value="bar">bar</option><option value="kPa">kPa</option><option value="psi">psi</option></select></div><div><label for="pressure-basis">压力基准</label><select id="pressure-basis"><option value="gauge">表压 / gauge</option><option value="absolute">绝压 / absolute</option></select></div></div>
+          <div class="quick-row"><span>快捷输入</span><button type="button" data-temperature="-40">−40℃</button><button type="button" data-temperature="0">0℃</button><button type="button" data-temperature="20">20℃</button><button type="button" data-temperature="critical">临界点</button></div>
+          <button class="primary-button query-button" type="submit">查询物性 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.5 12.5 4 4"/></svg></button>
+          <p id="query-error" class="error" role="alert" hidden></p>
+        </form>
+        <div class="result-heading"><span>查询结果</span><button id="copy-result" class="text-button" type="button">复制结果</button></div>
+        <div id="results" class="results" aria-live="polite" aria-atomic="true"></div>
+        <p id="result-note" class="result-note"></p>
+        <p id="critical-warning" class="critical-warning" hidden></p>
+      </section>
+      <section class="panel chart-panel" aria-labelledby="chart-title"><div class="panel-heading"><div><h2 id="chart-title">饱和曲线</h2><p id="chart-subtitle" class="subtle"></p></div><div id="chart-legend" class="chart-legend"></div></div><div class="chart-wrap"><svg id="pt-chart" viewBox="0 0 680 390" role="img" aria-label="饱和温压曲线"></svg><div id="chart-tooltip" class="chart-tooltip" hidden></div></div><div class="chart-caption"><span>横轴：温度 / ℃</span><span id="chart-pressure-caption"></span></div><div class="fluid-facts"><div><span>临界温度</span><strong id="critical-temperature"></strong></div><div><span>临界绝压</span><strong id="critical-pressure"></strong></div><div><span>当地大气压力</span><strong id="atmosphere-display"></strong></div></div><p id="fluid-composition" class="composition"></p></section>
+    </div>
+    <section class="panel reference-panel"><div class="panel-heading"><div><h2>常用温压速查</h2><p class="subtle">随当前冷媒、单位与压力基准更新</p></div><button id="export-csv" class="secondary-button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-3-3 3 3 3-3M4 13v4h12v-4"/></svg>导出完整数据 CSV</button></div><div class="table-scroll"><table><caption class="sr-only">当前冷媒常用温度对应的饱和压力</caption><thead id="reference-head"></thead><tbody id="reference-body"></tbody></table></div><p class="table-note">泡点用于过冷度计算，露点用于过热度计算。超出查询范围的分支显示为「—」。</p></section>
+    <footer class="footer"><span>CoolProp <span id="model-version">8.1.0</span> · HEOS · 数据可追溯</span><div><a id="offline-link" href="./refrigerant-pt-offline.html" download>下载离线版</a><button id="footer-about" class="text-button">查看数据与精度说明</button></div></footer>
+  </main>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title"><form id="settings-form" novalidate><div class="dialog-heading"><div><p class="eyebrow">PREFERENCES</p><h2 id="settings-title">默认设置</h2></div><button type="button" class="close-button" data-close="settings-dialog" aria-label="关闭设置">×</button></div><p class="dialog-description">每次打开工具，自动载入你的常用条件。</p><div class="setting-field"><label for="default-fluid">默认制冷剂</label><select id="default-fluid"></select></div><div class="setting-field"><label for="default-atmosphere">当地大气压力 <span>kPa · 绝压</span></label><input id="default-atmosphere" type="number" min="0" step="any" inputmode="decimal" required><p class="hint">标准大气压力为 101.325 kPa，影响表压与绝压换算。</p></div><div class="setting-field"><label for="default-temperature">默认饱和温度 <span>℃</span></label><input id="default-temperature" type="number" step="any" inputmode="decimal" required><p id="settings-temperature-hint" class="hint"></p></div><p id="settings-error" class="error" role="alert" hidden></p><p class="storage-note">设置仅保存在当前浏览器，不同设备独立保存。临时查询不会覆盖默认设置。</p><div class="dialog-actions"><button id="reset-settings" type="button" class="text-button">恢复默认</button><button class="primary-button" type="submit">保存并应用</button></div></form></dialog>
+  <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title"><div class="dialog-heading"><div><p class="eyebrow">DATA & METHOD</p><h2 id="about-title">数据与精度说明</h2></div><button type="button" class="close-button" data-close="about-dialog" aria-label="关闭说明">×</button></div><div class="about-content"><p>采用固定版本 <strong>CoolProp 8.1.0 / HEOS</strong> 生成的数据表。查询使用同一条分段线性曲线求交，温度、压力双向查询保留回折区的多个解。</p><p>计算内部统一使用绝对压力 Pa。表压 = 绝压 − 当地大气压力；负表压可以有效，绝对压力必须大于零。</p><p>显示小数位不代表物性精度。模型误差与插值误差不同；详细校验结果随项目提供。</p><div class="model-notice"><strong>R454C 临界附近</strong><p>此版本采用新的 R32 / R1234yf 混合模型，临界温度约 87.64℃，与旧版物性模型及厂家旧版表格不同。临界极近区（87.5℃以上）保留原生相包络节点和临界极限点，该小段未获得独立插值误差界限，仅作趋势参考。回折导致同一输入可能有多个解，工具会分别列出。</p></div><div id="about-fluid-list"></div><p>R410A 采用拟纯工质模型。临界参数与饱和曲线始终使用同一版本模型，不混用来源。</p><div class="source-links"><a href="https://coolprop.org/" target="_blank" rel="noreferrer">CoolProp 文档</a><a href="https://github.com/CoolProp/CoolProp/discussions/3198" target="_blank" rel="noreferrer">R454C 模型更新说明</a><a href="https://github.com/CoolProp/CoolProp/blob/master/LICENSE" target="_blank" rel="noreferrer">物性库 MIT 许可</a></div></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="fatal-error">请启用 JavaScript 后使用温压互查工具。</p></noscript>
+</body>
+</html>

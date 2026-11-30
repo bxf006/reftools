@@ -65,7 +65,7 @@ test('invalid numeric input and settings are rejected without silently clamping'
   for(const value of [0,-1,'',Infinity]) assert.throws(()=>PT.validateSettings({...PT.DEFAULTS,atmosphereKPa:value},data));
   assert.throws(()=>PT.validateSettings({...PT.DEFAULTS,fluid:'R32',temperatureC:90},data));
 });
-test('displayed six-decimal temperature ceiling is a valid input', () => {
+test('core six-decimal temperature ceiling is a valid input', () => {
   for(const f of data.fluids) {
     const upper=Number(PT.temperatureCeiling(f));
     assert.ok(upper<=f.temperatureMaxC);
